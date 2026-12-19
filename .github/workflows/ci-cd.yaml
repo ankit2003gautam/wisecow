@@ -9,9 +9,13 @@ permissions:
   contents: read
   packages: write
 
+concurrency: wisecow-deploy
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.img.outputs.image }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,3 +36,15 @@ jobs:
           context: .
           push: true
           tags: ${{ steps.img.outputs.image }}
+
+  deploy:
+    needs: build
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to Kubernetes
+        run: |
+          sed -i "s|image: wisecow:local.*|image: ${{ needs.build.outputs.image }}|" k8s/deployment.yaml
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/wisecow --timeout=180s
