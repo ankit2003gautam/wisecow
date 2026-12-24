@@ -4,6 +4,10 @@ Containerised and deployed [Wisecow](https://github.com/nyrahul/wisecow) (a smal
 
 ## Architecture
 
+    git push -> GitHub Actions: build image -> push to GHCR -> self-hosted runner: kubectl apply
+
+    browser --HTTPS--> Traefik (Ingress, TLS ends here) --HTTP--> Service --> 2 Wisecow pods
+
 | Part | Tool |
 |---|---|
 | Container image | Docker (Debian slim, `tini` as PID 1, non-root user) |
@@ -30,32 +34,35 @@ Containerised and deployed [Wisecow](https://github.com/nyrahul/wisecow) (a smal
 - `--no-install-recommends` keeps the image small by skipping optional packages.
 - `ENV PATH` adds `/usr/games`, where Debian installs `fortune` and `cowsay`.
 - `netcat-openbsd` is required because the script uses `nc -lN`.
-- `tini` runs as PID 1 so `SIGTERM` reaches the script. Without it, `docker stop` waited about 10 seconds and then force-killed the container; with it, it stops in under a second.
+- `tini` runs as PID 1 so `SIGTERM` reaches the script. Without it, `docker stop` waited about 10 seconds and then force-killed the container. With it, the container stops in under a second.
 - `WORKDIR /tmp` and `USER 10001`: the script creates a FIFO file in its working directory, and the container runs as a non-root user, so the working directory must be writable.
 
 ## Run it locally
 
 Requirements: Docker, `kubectl`, `k3d`.
 
-```bash
-# 1. Build the image
-docker build -t wisecow:local .
+1. Build the image:
 
-# 2. Create a cluster (port 443 is mapped for HTTPS) and load the image
-k3d cluster create wisecow -p "443:443@loadbalancer"
-k3d image import wisecow:local -c wisecow
+        docker build -t wisecow:local .
 
-# 3. Install cert-manager
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
-kubectl wait --for=condition=Available deployment --all -n cert-manager --timeout=180s
+2. Create a cluster (port 443 is mapped for HTTPS) and load the image:
 
-# 4. Deploy the app, certificate and ingress
-kubectl apply -f k8s/
-kubectl get pods,svc,ingress,certificate
+        k3d cluster create wisecow -p "443:443@loadbalancer"
+        k3d image import wisecow:local -c wisecow
 
-# 5. Test over HTTPS (-k because the certificate is self-signed)
-curl -vk --resolve wisecow.localhost:443:127.0.0.1 https://wisecow.localhost
-```
+3. Install cert-manager:
+
+        kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+        kubectl wait --for=condition=Available deployment --all -n cert-manager --timeout=180s
+
+4. Deploy the app, certificate and ingress:
+
+        kubectl apply -f k8s/
+        kubectl get pods,svc,ingress,certificate
+
+5. Test over HTTPS (`-k` because the certificate is self-signed):
+
+        curl -vk --resolve wisecow.localhost:443:127.0.0.1 https://wisecow.localhost
 
 ## TLS
 
