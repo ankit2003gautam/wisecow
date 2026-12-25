@@ -87,3 +87,12 @@ A self-hosted runner is used because GitHub-hosted runners cannot reach a cluste
 ## Credits
 
 Application source: [nyrahul/wisecow](https://github.com/nyrahul/wisecow).
+
+## Problem Statement 2: scripts
+
+Two objectives, both in Python (`scripts/`):
+
+- `app_health_check.py`: checks an application URL and prints UP when it returns a 2xx status. A 4xx/5xx status, a timeout or a refused connection count as DOWN. Exit code is 0 when up and 1 when down.
+  Usage: `python3 scripts/app_health_check.py https://wisecow.localhost`
+- `system_health.py`: checks CPU, memory, disk usage and process count against thresholds set at the top of the file, prints a report, and appends alerts to `system_health.log`. Exit code is 1 if any alert fired.
+  Usage: `python3 scripts/system_health.py`
